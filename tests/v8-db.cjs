@@ -18,7 +18,18 @@ async function run(){const data=await database(accounts,records);try{
  await data.db.exec(fs.readFileSync(path.join(root,'collaboration.sql'),'utf8'));
  await data.db.exec(fs.readFileSync(path.join(root,'production-v8.sql'),'utf8'));
  await data.db.exec(fs.readFileSync(path.join(root,'production-v8.sql'),'utf8'));
+ await data.db.exec(fs.readFileSync(path.join(root,'workflow.sql'),'utf8'));
  await data.db.exec(fs.readFileSync(path.join(root,'launch.sql'),'utf8'));
+ await data.db.exec(fs.readFileSync(path.join(root,'contact-alerts.sql'),'utf8'));
+ await data.db.exec(fs.readFileSync(path.join(root,'contact-alerts.sql'),'utf8'));
+ // Some installations grant privileges directly to browser roles through defaults.
+ const contactRoutine='public.kds_record_contact_submission(text,text,text,text,text,jsonb)';
+ await data.db.exec('grant execute on function '+contactRoutine+' to authenticated');
+ await data.db.exec(fs.readFileSync(path.join(root,'server-grants.sql'),'utf8'));
+ for(const role of ['anon','authenticated','service_role']){
+   const access=(await data.db.query("select has_function_privilege($1,$2,'execute') allowed",[role,contactRoutine])).rows[0].allowed;
+   assert.equal(access,role==='service_role');
+ }
  const owner=actor(accounts.owner,'aal2'),client=actor(accounts.client),other=actor(accounts.other);
  await data.as(owner,"select kds_register_developer($1,'Sipho','website')",[accounts.developer.email]);accounts.developer.app_metadata.role='developer';
  const job=(await data.as(owner,"select kds_assign_job('project-client',$1,'Client build','Private brief',null) id",[accounts.developer.id])).rows[0].id;
@@ -44,6 +55,16 @@ async function run(){const data=await database(accounts,records);try{
  assert.equal((await data.db.query('select kds_check_contact_rate($1) allowed',[fingerprint])).rows[0].allowed,false);
  const contact=(await data.db.query("select kds_record_contact_submission('web3forms:test-request-0001','visitor@example.invalid','Visitor','website','A website enquiry','{}'::jsonb) id")).rows[0].id;
  await data.db.exec(fs.readFileSync(path.join(root,'workflow.sql'),'utf8'));
+ const repeated=(await data.db.query("select kds_record_contact_submission('web3forms:test-request-0001','visitor@example.invalid','Visitor','website','A website enquiry','{}') id")).rows[0].id;
+ assert.equal(repeated,contact);
+ assert.deepEqual((await data.db.query('select state from kds_contact_alerts where submission_id=$1',[contact])).rows,[{state:'pending'}]);
+ await assert.rejects(()=>data.as(client,'select * from kds_contact_alerts'), e=>e.code==='42501');
+ await data.db.transaction(async tx=>{
+   await tx.exec('set local role service_role');
+   const claim="update kds_contact_alerts set state='sending' where submission_id=$1 and state='pending' returning submission_id";
+   assert.equal((await tx.query(claim,[contact])).rows.length,1);
+   assert.equal((await tx.query(claim,[contact])).rows.length,0);
+ });
  const lead=await data.as(owner,"select data from kds_records where id=$1",[contact]);
  assert.equal(lead.rows[0].data.status,'new');
  await data.as(owner,'select kds_assign_lead($1,$2)',[contact,accounts.developer.id]);

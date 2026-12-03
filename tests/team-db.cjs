@@ -2,7 +2,7 @@
 const {PGlite}=require('@electric-sql/pglite');const fs=require('fs'),path=require('path');
 const root=path.resolve(__dirname,'..');
 async function database(accounts,records){const db=new PGlite();await db.exec(`
-create role anon nologin;create role authenticated nologin;
+create role service_role nologin bypassrls;create role anon nologin;create role authenticated nologin;
 create schema auth;create schema storage;
 create table auth.users(id uuid primary key,email text unique,email_confirmed_at timestamptz,raw_app_meta_data jsonb);
 create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;

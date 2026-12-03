@@ -14,14 +14,18 @@ The migrations are additive and do not insert demonstration users, messages, not
 
 ## Migration order
 
-For a new project, run these files in the Supabase SQL Editor in this order:
+On a fresh project, apply the following in order in staging first.
 
 1. `database.sql`
 2. `team.sql`
 3. `collaboration.sql`
 4. `production-v8.sql`
+5. `workflow.sql`
+6. `launch.sql`
+7. `contact-alerts.sql`
+8. `server-grants.sql`
 
-For an existing project where the first three migrations have already succeeded, run only `production-v8.sql`. Do not run `database.sql` again merely to install revision 8.
+For an upgrade, compare the deployment record and installed definitions with this candidate. Check the project identifier, core RLS policies, team and conversation functions, lead-import trigger, launch notification trigger and alert table/trigger. If workflow and launch already match, apply the two new migrations in order. Confirm service-only routines have no browser-role EXECUTE privileges. Save a redacted record before and after. Rehearse the missing steps on a staging copy. Never rerun the base schema simply because Git was updated.
 
 `production-v8.sql` checks for the earlier team and collaboration tables before it starts. It adds:
 
@@ -72,6 +76,12 @@ After deployment, send one real enquiry from the allowed public origin. Confirm 
 
 Confirm the overview count changes and retrying the same request keeps one lead.
 
+### Owner inbox alerts
+
+After the lead transaction commits, the function uses a conditional update to claim a pending alert. Provision `WEB3FORMS_ACCESS_KEY` in the Edge secret manager for the authorised inbox. The alert contains a fixed message directing the owner to the console. Visitor contact details and enquiry text stay in Supabase. A missing key leaves new alerts pending. Older submissions are not backfilled. A visitor sees success after the lead is saved even if email delivery fails. The owner notification in the console is independent of email.
+
+The administrator should monitor `kds_contact_alerts`. A provider success sets `provider_accepted`; verify actual delivery in the controlled inbox. A failure sets `needs_review`. A function interrupted after claiming can leave `sending`. For either state, compare the event time, provider records and mailbox before attempting a resend. Avoid replaying an uncertain delivery. Resolve a missed alert by notifying the owner through the agreed support route. After correcting configuration, test with a fresh controlled enquiry. This release has no scheduled mail worker.
+
 ## Authentication, roles and account names
 
 The browser uses the Supabase publishable/anon key. Database RLS and security-definer RPCs enforce access. Trusted roles belong in `auth.users.raw_app_meta_data.role`; users must never be able to edit their own role.
@@ -118,7 +128,7 @@ npm test
 npm run build
 ```
 
-`dist/` is the static deployment output. It includes `config.js` when one exists locally; inspect it before uploading. `release/` is the credential-free handover bundle. It contains `config.example.js`, all revision 8 modules, migrations, documentation and the Edge Function source. It intentionally excludes the working `config.js`.
+`dist/` is the static deployment output. It includes a validated browser-only `config.js`. An incomplete configuration stops packaging. `release/` is the credential-free handover bundle. It contains `config.example.js`, all revision 8 modules, migrations, documentation and the Edge Function source. It intentionally excludes the working `config.js`.
 
 Upload the complete contents of `dist/` together so HTML and JavaScript revisions cannot drift. Configure exact Auth redirect URLs for `client.html`, `developer.html` and `admin.html`, use HTTPS, and invalidate cached HTML/JavaScript after release.
 
@@ -139,4 +149,4 @@ Local tests use fixtures and do not touch production. Live Auth email, MFA, cont
 
 ## Launch rollout
 
-Apply workflow.sql, then launch.sql. Deploy the contact-submit function and the built dist directory. Set KDS_ALLOWED_ORIGIN to the final HTTPS origin. In Supabase Auth configure Site URL and allow the deployed client.html recovery redirect. Verify password sign-in, admin TOTP, reset emails, notification delivery and contact submissions on that origin. Store account passwords in KeePassXC.
+Use the environment-specific migration procedure above, deploy the matching contact-submit function, then upload the validated public ZIP to staging. Set the exact site origin and recovery URLs before checking logins. Keep the previous compatible static release and a record of applied SQL. Roll back the frontend only after verifying compatibility with the installed schema. Retain new enquiries and uploaded files. Use an additive forward fix for database compatibility unless a reviewed restore plan accounts for every write since the backup.

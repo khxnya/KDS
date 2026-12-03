@@ -5,13 +5,14 @@
  "description": "Khanya Digital Studio website, client portal, owner console and developer workspace",
  "scripts": {
   "check": "node scripts/check.cjs",
-  "test": "node tests/platform.cjs && node tests/team.cjs && node tests/xlsx.cjs && node tests/v8-public.cjs && node tests/v8-session.cjs && node tests/v8-workspace.cjs && node tests/v8-db.cjs",
+  "test": "node tests/platform.cjs && node tests/team.cjs && node tests/xlsx.cjs && node tests/v8-public.cjs && node tests/v8-session.cjs && node tests/v8-workspace.cjs && node tests/v8-db.cjs && node tests/release.cjs && node tests/contact-alert.mjs",
   "test:v8": "node tests/xlsx.cjs && node tests/v8-public.cjs && node tests/v8-session.cjs && node tests/v8-workspace.cjs && node tests/v8-db.cjs",
   "build": "npm run check && node scripts/build.cjs",
-  "dev": "python3 -m http.server 8000"
+  "dev": "python3 -m http.server 8000 --bind 127.0.0.1 --directory dist"
  },
  "devDependencies": {
   "@electric-sql/pglite": "0.5.16",
+  "acorn": "8.15.0",
   "jsdom": "31.0.0"
  },
  "engines": {
