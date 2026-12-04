@@ -1,6 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const { publicConfig } = require('./public-config.cjs');
+
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
 const release = path.join(root, 'release');
@@ -39,6 +41,8 @@ const releaseFiles = [
   'production-v8.sql',
   'workflow.sql',
   'launch.sql',
+  'contact-alerts.sql',
+  'server-grants.sql',
   'setup.html',
   'package.json',
   'package-lock.json'
@@ -63,10 +67,10 @@ function copyDirectory(relativeDirectory, targetRoot) {
   fs.cpSync(source, path.join(targetRoot, relativeDirectory), { recursive: true });
 }
 
+const settings = publicConfig(fs.readFileSync(path.join(root, 'config.js'), 'utf8'));
 resetDirectory(dist);
 for (const file of applicationFiles) copyFile(file, dist);
-if (fs.existsSync(path.join(root, 'config.js'))) copyFile('config.js', dist);
-else copyFile('config.example.js', dist);
+fs.writeFileSync(path.join(dist, 'config.js'), settings);
 
 resetDirectory(release);
 for (const file of releaseFiles) copyFile(file, release);

@@ -8,6 +8,33 @@
     return `<svg viewBox="0 0 100 100" role="img" aria-label="${label}"><g transform="rotate(-8 50 50)"><path d="M30 22V78 M30 50L56 26 M38 50L56 74" stroke="#78a8ed" stroke-width="10" stroke-linecap="round" fill="none"/><path d="M56 26a25 25 0 0 1 0 48" fill="none" stroke="#efbf58" stroke-width="10" stroke-linecap="round"/></g></svg>`;
   }
 
+  function applyDeveloperAppearance() {
+    if (document.body.dataset.portal !== 'developer' || $('#developerAppearance')) return;
+    const host = $('.topbar .tb-r') || $('.tb-r');
+    if (!host) return;
+    const control = document.createElement('select');
+    control.id = 'developerAppearance';
+    control.className = 'tool-select';
+    control.setAttribute('aria-label', 'Workspace appearance');
+    for (const [value, label] of [['light', 'Light view'], ['dark', 'Dark view'], ['system', 'System']]) {
+      control.add(new Option(label, value));
+    }
+    try { control.value = localStorage.getItem('kds_portal_theme') || 'light'; } catch {}
+    if (!control.value) control.value = 'light';
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      document.body.dataset.portalTheme = control.value === 'system'
+        ? (system.matches ? 'dark' : 'light') : control.value;
+    };
+    control.addEventListener('change', () => {
+      try { localStorage.setItem('kds_portal_theme', control.value); } catch {}
+      apply();
+    });
+    system.addEventListener('change', apply);
+    host.prepend(control);
+    apply();
+  }
+
   function enhanceDeveloperLogin() {
     if (document.body.dataset.portal !== 'developer') return;
     const auth = $('#auth');
@@ -193,6 +220,7 @@
   }
 
   function ready() {
+    applyDeveloperAppearance();
     enhanceDeveloperLogin();
     enhanceIdentity();
     enhanceStudioAccess();

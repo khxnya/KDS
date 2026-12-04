@@ -1,11 +1,35 @@
-"""Generate public browser configuration from deployment variables. No secret keys."""
-import os,json,base64
+"""Generate public browser configuration after all required settings are supplied."""
+import base64
+import json
+import os
 from pathlib import Path
-values={name:os.environ.get(env,'') for name,env in [('supabaseUrl','KDS_SUPABASE_URL'),('supabaseAnonKey','KDS_SUPABASE_PUBLIC_KEY'),('enquiryEndpoint','KDS_ENQUIRY_ENDPOINT')]}
-role=''
-try:
- payload=values['supabaseAnonKey'].split('.')[1];role=json.loads(base64.urlsafe_b64decode(payload+'='*(-len(payload)%4))).get('role','')
-except (ValueError,IndexError,KeyError):pass
-if role=='service_role' or values['supabaseAnonKey'].startswith('sb_secret_'):raise SystemExit('Use a publishable/anon key, never a secret key.')
-Path(__file__).resolve().parent.parent.joinpath('config.js').write_text('window.KDS_CONFIG = '+json.dumps(values,indent=2)+';\n')
-print('Wrote public config.js; no configuration values printed.')
+from urllib.parse import urlsplit
+
+fields = {
+    "supabaseUrl": "KDS_SUPABASE_URL",
+    "supabaseAnonKey": "KDS_SUPABASE_PUBLIC_KEY",
+    "enquiryEndpoint": "KDS_ENQUIRY_ENDPOINT",
+}
+config = {name: os.environ.get(env, "").strip() for name, env in fields.items()}
+for name, value in config.items():
+    if not value:
+        raise SystemExit(f"Missing {fields[name]}. Existing config.js was preserved.")
+
+for field in ("supabaseUrl", "enquiryEndpoint"):
+    url = urlsplit(config[field])
+    if url.scheme != "https" or not url.hostname or url.username or url.password or url.query or url.fragment:
+        raise SystemExit(f"Use a clean HTTPS URL in {fields[field]}.")
+
+key = config["supabaseAnonKey"]
+if not key.startswith("sb_publishable_"):
+    try:
+        header, payload, signature = key.split(".")
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        if not header or not signature or claims.get("role") != "anon":
+            raise ValueError()
+    except (ValueError, AttributeError, UnicodeError):
+        raise SystemExit("Use a publishable key or legacy anon JWT.") from None
+
+target = Path(__file__).resolve().parent.parent / "config.js"
+target.write_text("window.KDS_CONFIG = " + json.dumps(config, indent=2) + ";\n", encoding="utf-8")
+print("Wrote the public browser settings.")

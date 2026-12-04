@@ -254,7 +254,7 @@ const form=$('kf');
         const error=$('submitError');error.textContent='';if(Date.now()-last<10000){error.textContent='Please wait a moment before trying again.';return false;}
         const endpoint=String(cfg.enquiryEndpoint||'').trim();
         if(!endpoint){error.textContent='Online submissions are not configured yet. Please email khanyaszn@gmail.com. Your enquiry has not been sent.';return false;}
-        pending=true;last=Date.now();const btn=$('kfBtn'),buttonLabel=btn.textContent;btn.disabled=true;btn.setAttribute('aria-busy','true');btn.textContent='Sending…';
+        pending=true;last=Date.now();const btn=$('kfBtn'),buttonContents=Array.from(btn.childNodes);btn.disabled=true;btn.setAttribute('aria-busy','true');btn.textContent='Sending…';
         try {
           const data=Object.fromEntries(new FormData(form));
           Object.assign(data,{consent:true,marketing_opt_in:form.elements.marketing_opt_in.checked,consent_version:'2026-11-notice-v1'});
@@ -265,9 +265,9 @@ const form=$('kf');
           const result=await response.json();
           if(!response.ok||!result.submission_id||result.success!==true)throw Error(result.message||'Save could not be confirmed.');
           form.hidden=true;form.style.display='none';$('kfOk').classList.add('on');
-          $('kfOkMsg').textContent='Thank you. The studio has received your enquiry.';$('kfOk').setAttribute('role','status');
+          $('kfOkMsg').textContent='Thank you. The studio has received your enquiry.';$('kfOk').setAttribute('role','status');$('kfOk').focus();
         } catch(e){error.textContent=(e.message||'Could not confirm delivery.')+' Your details are still here. Please try again.';}
-        finally{pending=false;btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent=buttonLabel;}return false;};
+        finally{pending=false;btn.disabled=false;btn.removeAttribute('aria-busy');btn.replaceChildren(...buttonContents);}return false;};
     }
     document.documentElement.dataset.authState='public';return;
   }

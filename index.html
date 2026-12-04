@@ -802,7 +802,7 @@ body.portal-refresh{font-size:15px}body.portal-refresh .v-head h2{font-size:clam
       </div>
 
       <div data-rev="r">
-        <div class="kf-ok" id="kfOk">
+        <div class="kf-ok" id="kfOk" tabindex="-1">
           <div class="ic">✓</div>
           <h3>Signal received.</h3>
           <p id="kfOkMsg">You'll have a reply with next steps.</p>
@@ -810,40 +810,40 @@ body.portal-refresh{font-size:15px}body.portal-refresh .v-head h2{font-size:clam
         <form class="kf" id="kf" onsubmit="return submitForm(event)">
           <input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off" style="display:none!important" aria-hidden="true">
           <div class="f2">
-            <div class="fld"><label>Full name</label><input name="name" placeholder="Your name" required></div>
-            <div class="fld"><label>Email</label><input type="email" name="email" placeholder="you@email.com" required></div>
+            <div class="fld"><label for="enquiry-name">Full name</label><input id="enquiry-name" name="name" placeholder="Your name" required></div>
+            <div class="fld"><label for="enquiry-email">Email</label><input type="email" id="enquiry-email" name="email" placeholder="you@email.com" required></div>
           </div>
           <div class="f2">
-            <div class="fld"><label>Business</label><input name="company" placeholder="Optional"></div>
-            <div class="fld"><label>Phone</label><input type="tel" name="phone" placeholder="+27 ..."></div>
+            <div class="fld"><label for="enquiry-company">Business</label><input id="enquiry-company" name="company" placeholder="Optional"></div>
+            <div class="fld"><label for="enquiry-phone">Phone</label><input type="tel" id="enquiry-phone" name="phone" placeholder="+27 ..."></div>
           </div>
           <div class="fld">
-            <label>What do you need?</label>
-            <div class="pills"><label><input type="radio" name="service" value="website" checked><span>Website design &amp; development</span></label><label><input type="radio" name="service" value="3d"><span>3D animation &amp; visual content</span></label><label><input type="radio" name="service" value="other"><span>General / collaboration enquiry</span></label></div>
+            <span id="servicePrompt">What do you need?</span>
+            <div class="pills" role="radiogroup" aria-labelledby="servicePrompt"><label><input type="radio" name="service" value="website" checked><span>Website design &amp; development</span></label><label><input type="radio" name="service" value="3d"><span>3D animation &amp; visual content</span></label><label><input type="radio" name="service" value="other"><span>General / collaboration enquiry</span></label></div>
           </div>
           <div class="f2">
-            <div class="fld"><label>Timeline</label>
-              <select name="timeline" required>
+            <div class="fld"><label for="enquiry-timeline">Timeline</label>
+              <select id="enquiry-timeline" name="timeline" required>
                 <option value="" disabled selected>When do you need it?</option>
                 <option value="asap">ASAP / rush</option><option value="2-4weeks">2–4 weeks</option>
                 <option value="1-2months">1–2 months</option><option value="flexible">Flexible</option>
               </select>
             </div>
-            <div class="fld"><label>Best way to reach you</label>
-              <select name="contact_pref" required>
+            <div class="fld"><label for="enquiry-contact_pref">Best way to reach you</label>
+              <select id="enquiry-contact_pref" name="contact_pref" required>
                 <option value="" disabled selected>Pick one</option>
                 <option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="call">Phone call</option>
               </select>
             </div>
           </div>
           <div class="fld">
-            <label>Budget — roughly</label>
+            <label for="bslider">Budget — roughly</label>
             <div class="budget-controls"><div class="bval" id="bval">R5,000</div><div><label for="budgetAmount">Or enter an amount (R)</label><input type="number" id="budgetAmount" min="1000" max="60000" step="500" value="5000" inputmode="numeric"></div></div>
             <input type="range" class="bslider" id="bslider" aria-label="Indicative project budget" name="budget" min="1000" max="60000" step="500" value="5000" oninput="budget(this.value)">
             <div class="bmarks"><span>R1k</span><span>R20k</span><span>R40k</span><span>R60k+</span></div>
           </div>
-          <div class="fld"><label>Tell us about the work</label>
-            <textarea minlength="10" maxlength="5000" name="message" placeholder="Your business, the work you have in mind, where it will appear and any timing to consider…" required></textarea>
+          <div class="fld"><label for="enquiry-message">Tell us about the work</label>
+            <textarea minlength="10" maxlength="5000" id="enquiry-message" name="message" placeholder="Your business, the work you have in mind, where it will appear and any timing to consider…" required></textarea>
           </div>
           <button type="submit" class="btn" style="width:100%;justify-content:center" id="kfBtn">Send it<span class="ar">→</span></button>
           <p style="margin-top:.9rem;font-size:.72rem;color:var(--w4);text-align:center">Your details are used to reply to this enquiry. Nothing is sold or shared.</p>

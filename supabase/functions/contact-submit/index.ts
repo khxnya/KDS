@@ -1,5 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.48.1";
 
+import { sendOwnerAlert } from "./alert.mjs";
+
 const json = (status: number, body: Record<string, unknown>, origin = "") =>
   new Response(status === 204 ? null : JSON.stringify(body), {
     status,
@@ -29,8 +31,28 @@ Deno.serve(async request => {
   const idempotencyKey = clean(request.headers.get("idempotency-key"), 100);
   if (!/^[a-f0-9-]{20,100}$/i.test(idempotencyKey)) return json(400, { success: false, message: "Request identifier missing." }, allowedOrigin);
 
+  // Form limits apply to decoded text. Bound bytes before allocating a JSON document.
+  const reader = request.body?.getReader();
+  if (!reader) return json(400, { success: false, message: "Invalid request." }, allowedOrigin);
   let input: Record<string, unknown>;
-  try { input = await request.json(); } catch { return json(400, { success: false, message: "Invalid request." }, allowedOrigin); }
+  try {
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 65536) {
+        await reader.cancel();
+        return json(413, { success: false, message: "Enquiry too large." }, allowedOrigin);
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    input = JSON.parse(new TextDecoder().decode(bytes));
+  } catch { return json(400, { success: false, message: "Invalid request." }, allowedOrigin); }
   if (!input || typeof input !== "object" || Array.isArray(input)) return json(422,{success:false,message:"Invalid enquiry."},allowedOrigin);
   if (clean(input.botcheck, 10)) return json(200, { success: true }, allowedOrigin);
 
@@ -77,9 +99,12 @@ Deno.serve(async request => {
   const existing = await db.from("kds_contact_submissions").select("id,delivery_state").eq("provider_request_id", providerRequestId).maybeSingle();
   if (existing.error) return json(503, { success: false, message: "Enquiry service unavailable." }, allowedOrigin);
   if (existing.data?.delivery_state === "accepted" || existing.data?.delivery_state === "delivered") {
+    await sendOwnerAlert(db, existing.data.id, Deno.env.get("WEB3FORMS_ACCESS_KEY"));
     return json(200, { success: true, submission_id: existing.data.id }, allowedOrigin);
   }
-  const ipHash = await sha256((request.headers.get("cf-connecting-ip") ?? "unknown") + (Deno.env.get("KDS_RATE_SALT") ?? ""));
+  const salt = Deno.env.get("KDS_RATE_SALT");
+  if (!salt) return json(503, { success: false, message: "Enquiry service unavailable." }, allowedOrigin);
+  const ipHash = await sha256((request.headers.get("cf-connecting-ip") ?? "unknown") + salt);
   const { data: allowed, error: rateError } = await db.rpc("kds_check_contact_rate", { p_fingerprint: ipHash });
   if (rateError) return json(503, { success: false, message: "Enquiry service unavailable." }, allowedOrigin);
   if (!allowed) return json(429, { success: false, message: "Please wait before sending another enquiry." }, allowedOrigin);
@@ -107,5 +132,6 @@ Deno.serve(async request => {
   if (recorded.error || !recorded.data) {
     return json(503, { success: false, message: "Your enquiry could not be saved. Please retry." }, allowedOrigin);
   }
+  await sendOwnerAlert(db, recorded.data, Deno.env.get("WEB3FORMS_ACCESS_KEY"));
   return json(200, { success: true, submission_id: recorded.data }, allowedOrigin);
 });
