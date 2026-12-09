@@ -2,6 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>
+  // Auth may return to the Site URL when the provider uses its default redirect.
+  (function () {
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const query = new URLSearchParams(location.search);
+    if (fragment.has('access_token') || fragment.has('error_code') || fragment.has('error') ||
+        query.has('token_hash') || query.has('auth_flow') || query.has('error_code')) {
+      location.replace('client.html' + location.search + location.hash);
+    }
+  })();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="v6.css">
 <title>Khanya Digital Studio | Websites &amp; 3D Visual Content</title>

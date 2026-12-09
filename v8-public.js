@@ -61,7 +61,7 @@
     '0': {
       tag: 'STUDIO IDENTITY / KITE',
       title: 'Kite · The diamond frame',
-      body: 'The K and D interlock inside a rotated square, echoing the original studio diamond.',
+      body: 'The diamond brings the K and D together in one mark. It hints at the future Khanya Digital Group and leaves room for the identity to grow.',
       detail: 'The framed form feels composed and grounded. Choose Kite to see the more structured direction.'
     },
     '1': {

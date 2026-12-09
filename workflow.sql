@@ -20,13 +20,16 @@ for each row execute function public.kds_contact_to_lead();
 select public.kds_import_contact(c) from public.kds_contact_submissions c where delivery_state in ('accepted','delivered');
 create or replace function public.kds_assign_lead(p_lead text,p_member uuid)
 returns void language plpgsql security definer set search_path='' as $$
+declare previous_member uuid;
 begin
  if not public.kds_is_owner() then raise exception 'Owner access required' using errcode='42501'; end if;
  if p_member is not null and not exists(select 1 from public.kds_team where user_id=p_member and active)
  then raise exception 'Choose an active team member'; end if;
- update public.kds_records set assignee_id=p_member where id=p_lead and kind='leads';
+ select assignee_id into previous_member from public.kds_records where id=p_lead and kind='leads' for update;
  if not found then raise exception 'Lead unavailable'; end if;
- perform public.kds_write_audit('lead.assigned','lead',p_lead,null,jsonb_build_object('assignee_id',p_member));
+ if previous_member is not distinct from p_member then return; end if;
+ update public.kds_records set assignee_id=p_member where id=p_lead and kind='leads';
+ perform public.kds_write_audit('lead.assigned','lead',p_lead,null,jsonb_build_object('assignee_id',p_member,'previous_assignee_id',previous_member));
 end $$;
 revoke all on function public.kds_assign_lead(text,uuid) from public,anon;
 grant execute on function public.kds_assign_lead(text,uuid) to authenticated;

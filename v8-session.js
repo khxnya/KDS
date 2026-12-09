@@ -255,12 +255,9 @@
 
   function setAvatar(button, url) {
     button.replaceChildren();
-    if (!url) {
-      button.textContent = 'KD';
-      return;
-    }
     const image = document.createElement('img');
-    image.src = url;
+    image.src = url || 'favicon.svg';
+    if (url) image.onerror = () => setAvatar(button, '');
     image.alt = '';
     image.referrerPolicy = 'no-referrer';
     button.append(image);
@@ -286,7 +283,7 @@
     button.type = 'button';
     button.className = 'v8-owner-avatar';
     button.setAttribute('aria-label', 'Change owner profile image');
-    button.textContent = 'KD';
+    setAvatar(button, '');
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/jpeg,image/png,image/webp';

@@ -28,3 +28,31 @@ body.portal-refresh:not([data-portal-theme=dark]){--w4:#516478}
 .portal-refresh[data-portal-theme=dark] .portal-legal .site-legal a{color:#b8cbe0}
 .portal-refresh .kds8-centre-head,.portal-refresh .kds8-centre-actions{flex-wrap:wrap}
 @media(max-width:600px){.portal-refresh .kds8-centre-head,.portal-refresh .kds8-settings-head{gap:12px}.portal-refresh #app .card{padding:16px}.portal-refresh #drawer{padding:18px}}
+
+#recentActivity{list-style:none;margin:0;padding:0}
+#recentActivity li{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.65rem 0}
+#recentActivity li+li{border-top:1px solid var(--border)}
+#recentActivity li>div{min-width:0;overflow-wrap:anywhere}
+#recentActivity strong,#recentActivity small{display:block}
+#recentActivity small{color:var(--w3);font-size:.82rem}
+#recentActivity .chip{flex:none}
+.portal-refresh[data-portal-theme=dark]{color-scheme:dark}
+[data-portal-theme=dark] .kds8-message-list{background:var(--canvas);color:var(--w2)}
+[data-portal-theme=dark] .kds8-message{background:var(--surface-soft);color:var(--w)}
+[data-portal-theme=dark] .kds8-message.is-own{background:#29466a;color:#f4f8ff}
+[data-portal-theme=dark] .kds8-message-head time{opacity:1;color:inherit}
+[data-portal-theme=dark] .kds8-notification-centre .is-unread,
+[data-portal-theme=dark] .kds8-notification-centre .kds8-notification:hover{background:var(--blue-dim);color:var(--w)}
+[data-portal-theme=dark] :is(.kds8-chat-shell,.kds8-project-chat,#auth,#recoveryPanel) ::placeholder{color:var(--w3);opacity:1}
+[data-portal-theme=dark] :is(select,option,.app-loader,.v8-inactivity){background:var(--surface);color:var(--w)}
+[data-portal-theme=dark] .v8-inactivity p{color:var(--w2)}
+[data-portal-theme=dark] :is(.au-links a,.portal-legal a,.kds8-message a){color:var(--blue)}
+[data-portal-theme=dark] :is(.au-links a,.portal-legal a,.kds8-message a):hover{color:var(--w);text-decoration:underline}
+.portal-refresh[data-portal-theme=dark] :is(.chip,.tbtn,.au-tab,.kds8-conversation,#nav a):is(:hover,:focus-visible),
+.portal-refresh[data-portal-theme=dark] :is(.chip.on,.au-tab.on,.kds8-conversation.is-selected){background:var(--glass2);color:var(--w);border-color:var(--w4)}
+.portal-refresh[data-portal-theme=dark] :is(.btn,.chip):disabled{opacity:1;background:var(--surface-soft);color:var(--w3);cursor:default}
+.portal-refresh[data-portal-theme=dark] :is(.au-err,.lk-err,#recoveryStatus,.kds8-state.is-error){color:var(--warn)}
+.portal-refresh[data-portal-theme=dark] .kds8-settings-status[data-kind=error]{color:var(--warn)!important}
+.portal-refresh[data-portal-theme=dark] .kds8-settings-status[data-kind=success]{color:var(--live)!important}
+html[data-auth-state=recovery] :is(#auth,#splash){visibility:hidden}
+#recoveryPanel{overflow-y:auto}

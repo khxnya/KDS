@@ -71,6 +71,12 @@ async function run(){const data=await database(accounts,records);try{
  assert.equal((await data.as(owner,'select assignee_id from kds_records where id=$1',[contact])).rows[0].assignee_id,accounts.developer.id);
  await assert.rejects(()=>data.as(client,'select kds_assign_lead($1,null)',[contact]),e=>e.code==='42501');
  await data.as(owner,'select kds_assign_lead($1,null)',[contact]);
+ await data.as(owner,'select kds_assign_lead($1,null)',[contact]);
+ const changes=await data.as(owner,"select detail from kds_audit_events where action='lead.assigned' and target_id=$1 order by id",[contact]);
+ assert.deepEqual(changes.rows.map(row=>row.detail),[
+   {assignee_id:accounts.developer.id,previous_assignee_id:null},
+   {assignee_id:null,previous_assignee_id:accounts.developer.id}
+ ]);
  await data.db.query("select kds_record_contact_submission('web3forms:another-request','visitor@example.invalid','Second visitor','website','Another enquiry','{}')");
  assert.equal((await data.as(owner,"select count(*)::int n from kds_records where kind='leads'")).rows[0].n,2);
  assert.equal((await data.as(owner,"select count(*)::int n from kds_notifications where event_key='contact:web3forms:test-request-0001'")).rows[0].n,1);
