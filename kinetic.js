@@ -370,15 +370,26 @@ const form=$('kf');
   async function enter(){await validateSession();await refresh();if(isAdmin)window.open_();authState('ready');window.dispatchEvent(new CustomEvent('kds:ready',{detail:{role:isAdmin?'owner':isDeveloper?'developer':'client',route:initialRoute}}));}
   async function signIn(email,password){session=null;memory={};sessionStorage.removeItem(sessionKey);const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})},false);session=data;const user=await request('/auth/v1/user');if(String(user.email||'').toLowerCase()!==email.toLowerCase())throw Error('Sign-in could not be completed for this account.');await enter();}
   let signing=false;
-  async function login(){if(signing)return;const email=$(isAdmin?'lkEmail':'liEmail').value.trim().toLowerCase(),password=$(isAdmin?'lkPass':'liPass').value;if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!password)return authError('Enter your email and password.');signing=true;authError('Signing in…','loading');const button=document.querySelector(isAdmin?'#lock button[onclick*=unlock]':'#p-in button[onclick*=login]');if(button){button.disabled=true;button.setAttribute('aria-busy','true');}try{await signIn(email,password);authError('');$(isAdmin?'lkPass':'liPass').value='';}catch(e){session=null;sessionStorage.removeItem(sessionKey);authState('login');authError(e.message);if(isAdmin){$('app').classList.remove('on');$('lock').classList.remove('gone');}else{$('dash').classList.remove('on');$('auth').classList.remove('gone');}}finally{signing=false;if(button){button.disabled=false;button.removeAttribute('aria-busy');}}}
+  async function login(){if(signing)return;const email=$(isAdmin?'lkEmail':'liEmail').value.trim().toLowerCase(),password=$(isAdmin?'lkPass':'liPass').value;if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!password)return authError('Enter your email and password.');signing=true;authError('Signing in…','loading');const button=document.querySelector(isAdmin?'#lock button[onclick*=unlock]':'#p-in button[type=submit],#auth button[onclick*=login]');if(button){button.disabled=true;button.setAttribute('aria-busy','true');}try{await signIn(email,password);authError('');$(isAdmin?'lkPass':'liPass').value='';}catch(e){session=null;sessionStorage.removeItem(sessionKey);authState('login');authError(e.message);const field=$(isAdmin?'lkPass':'liPass');field.focus();field.select();if(isAdmin){$('app').classList.remove('on');$('lock').classList.remove('gone');}else{$('dash').classList.remove('on');$('auth').classList.remove('gone');}}finally{signing=false;if(button){button.disabled=false;button.removeAttribute('aria-busy');}}}
   window.unlock=login;window.login=login;window.devLogin=()=>location.href='admin.html';
   async function logout(){const active=session;session=null;sessionStorage.removeItem(sessionKey);if(active?.user?.id)sessionStorage.removeItem('kds_client_project_'+active.user.id);memory={};if(isAdmin){$('app').classList.remove('on');$('lock').classList.remove('gone');}else{$('dash').classList.remove('on');$('auth').classList.remove('gone');}authState('login');try{if(active?.access_token)await fetch(cfg.supabaseUrl.replace(/\/$/,'')+'/auth/v1/logout',{method:'POST',headers:{apikey:cfg.supabaseAnonKey,Authorization:'Bearer '+active.access_token},signal:AbortSignal.timeout(15000)});}catch(_){}location.replace(location.pathname);}
   window.logout=logout;window.lockUp=logout;
+  function emailEndpoint(endpoint, flow) {
+    const callback = new URL('client.html', location.href);
+    callback.searchParams.set('auth_flow', flow);
+    return '/auth/v1/' + endpoint + '?redirect_to=' + encodeURIComponent(callback.href);
+  }
   if(isClient){
     let onboardingPending=false;
     async function onboardingTask(selector,task){if(onboardingPending)return;onboardingPending=true;const button=document.querySelector(selector);if(button){button.disabled=true;button.setAttribute('aria-busy','true');}try{await task();}catch(e){authError(e.message);}finally{onboardingPending=false;if(button){button.disabled=false;button.removeAttribute('aria-busy');}}}
-    window.signup=()=>onboardingTask('#p-up button[onclick*=signup]',async()=>{const first_name=$('suFirstName').value.trim(),surname=$('suSurname').value.trim(),name=[first_name,surname].filter(Boolean).join(' '),email=$('suEmail').value.trim().toLowerCase(),password=$('suPass').value;if(!$('suConsent').checked)throw Error('Please review and agree to account data processing.');if(!first_name||!surname||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12)throw Error('Enter your first name, surname, a valid email and a password of at least 12 characters.');authError('Creating your workspace account…','loading');await request('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password,data:{name,first_name,surname,phone:$('suPhone').value.trim(),consent_at:new Date().toISOString(),consent_version:'2026-11-notice-v1',marketing_opt_in:$('suMarketing').checked}})},false);$('suPass').value='';authError('Check your email for the next step. You can return to Login once your account is confirmed.','success');});
-    window.forgot=()=>onboardingTask('#p-fp button',async()=>{const email=$('fpEmail').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Enter a valid email address.');authError('Requesting an account recovery email…','loading');await request('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:JSON.stringify({email})},false);authError('If this account can receive recovery email, the next step will be sent.','success');});
+    window.signup=()=>onboardingTask('#p-up button[onclick*=signup]',async()=>{const first_name=$('suFirstName').value.trim(),surname=$('suSurname').value.trim(),name=[first_name,surname].filter(Boolean).join(' '),email=$('suEmail').value.trim().toLowerCase(),password=$('suPass').value;if(!$('suConsent').checked)throw Error('Please review and agree to account data processing.');if(!first_name||!surname||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12)throw Error('Enter your first name, surname, a valid email and a password of at least 12 characters.');authError('Creating your workspace account…','loading');await request(emailEndpoint('signup','signup'),{method:'POST',body:JSON.stringify({email,password,data:{name,first_name,surname,phone:$('suPhone').value.trim(),consent_at:new Date().toISOString(),consent_version:'2026-11-notice-v1',marketing_opt_in:$('suMarketing').checked}})},false);$('suPass').value='';authError('Check your email for the next step. You can return to Login once your account is confirmed.','success');});
+    window.forgot=()=>onboardingTask('#p-fp button',async()=>{const email=$('fpEmail').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Enter a valid email address.');authError('Requesting an account recovery email…','loading');await request(emailEndpoint('recover','recovery'),{method:'POST',body:JSON.stringify({email})},false);authError('If this account can receive recovery email, the next step will be sent.','success');});
+    window.resendConfirmation=()=>onboardingTask('#p-confirm button',async()=>{
+      const email=$('confirmationEmail').value.trim().toLowerCase();
+      if(!$('confirmationEmail').checkValidity()||!email)throw Error('Enter your account email.');
+      await request(emailEndpoint('resend','signup'),{method:'POST',body:JSON.stringify({type:'signup',email})},false);
+      authError('If your account is awaiting confirmation, check your inbox for a fresh link.','success');
+    });
     window.saveAccount=async()=>{try{const first_name=$('profileFirstName').value.trim(),surname=$('profileSurname').value.trim(),phone=$('accPhone').value.trim(),password=$('accPass').value;if(password&&password.length<12)throw Error('Use at least 12 characters.');await saveProfile({first_name,surname,phone});if(password){const user=await request('/auth/v1/user',{method:'PUT',body:JSON.stringify({password})});session.user=user;remember();}$('accPass').value='';const greet=$('greet');if(greet){greet.replaceChildren(document.createTextNode('Hello, '));const name=document.createElement('em');name.textContent=first_name+'.';greet.append(name);}notify('Account updated.');}catch(e){notify(e.message);}};
     // Send only after backend confirmation; no optimistic success.
     async function send(kind){if(writes)return;const text=$(kind==='msg'?'msgTa':'conTa').value.trim();if(!text||text.length>5000)return notify('Enter a message of 1–5000 characters.');const row={id:crypto.randomUUID(),kind:'messages',owner_email:session.user.email,data:{text,kind,cat:kind==='concern'?$('conCat').value:'',at:new Date().toISOString(),reply:'',status:'Received'}};writes={};try{await requireAccess();await request('/rest/v1/kds_records',{method:'POST',body:JSON.stringify(row)});$(kind==='msg'?'msgTa':'conTa').value='';await refresh();notify('Message saved to the studio inbox.');}catch(e){notify(e.message);}finally{writes=null;}}
@@ -399,16 +410,71 @@ const form=$('kf');
     window.backup=async()=>{try{await requireAccess(true);}catch(e){notify(e.message);return;}const blob=new Blob([JSON.stringify({format:'kds-records-v1',exported_at:new Date().toISOString(),records:memory},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='kds-workspace-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
     window.restore=()=>notify('Restore production records through the reviewed database backup process in README.');window.reseed=()=>notify('Sample data is available only in explicit localhost demo mode.');
   }
+  async function handleEmailLink(){
+    const query=new URLSearchParams(location.search);
+    const fragment=new URLSearchParams(location.hash.slice(1));
+    const intended=query.get('auth_flow');
+    const type=fragment.get('type')||query.get('type')||intended;
+    const expired=fragment.has('error')||query.has('error')||fragment.has('error_code')||query.has('error_code');
+    if(!intended&&!expired&&!fragment.has('access_token')&&!query.has('token_hash')&&location.hash!=='#recovery')return false;
+    const recovery=type==='recovery'||location.hash==='#recovery';
+    history.replaceState(null,'',location.pathname+(recovery?'#recovery':'#login'));
+    await new Promise(resolve=>setTimeout(resolve,0)); // Portal navigation finishes initialising first.
+    window.endSplash?.();
+    const invalidLink=()=>{
+      authState('login');
+      window.pane(recovery?'fp':type==='signup'?'confirm':'in',type?null:document.querySelector('.au-tab'));
+      authError(type||recovery?'This email link has expired or has already been used. Request a fresh link below.':'This email link is no longer valid. Choose Resend confirmation or Forgot password.');
+    };
+    if(expired||!['signup','recovery'].includes(type)||(intended&&intended!==type)){invalidLink();return true;}
+    let token=fragment.get('access_token');
+    try{
+      if(query.has('token_hash')){
+        const result=await request('/auth/v1/verify',{method:'POST',body:JSON.stringify({token_hash:query.get('token_hash'),type})},false);
+        token=result.access_token;
+      }
+      if(!token){invalidLink();return true;}
+      const headers={Authorization:'Bearer '+token};
+      const user=await request('/auth/v1/user',{headers},false);
+      if(!user?.id){invalidLink();return true;}
+      if(!recovery){
+        authState('login');window.pane('in',document.querySelector('.au-tab'));
+        $('liEmail').value=user.email||'';authError('Email confirmed. Sign in to open your client workspace.','success');
+        $('liPass').focus();return true;
+      }
+      const form=$('recoveryForm'),status=$('recoveryStatus'),submit=form.querySelector('[type=submit]');
+      const back=form.querySelector('a');
+      back.href=({developer:'developer.html',admin:'admin.html'})[user.app_metadata?.role]||'client.html';
+      authState('recovery');$('recoveryPassword').focus();
+      form.onsubmit=async event=>{
+        event.preventDefault();if(submit.disabled)return;
+        const password=$('recoveryPassword').value;
+        if(password.length<12||password!==$('recoveryConfirm').value){status.textContent='Use at least 12 characters and enter the same password twice.';return;}
+        submit.disabled=true;status.textContent='Updating your password…';
+        try{
+          await request('/auth/v1/user',{method:'PUT',headers,body:JSON.stringify({password})},false);
+          try{await request('/auth/v1/logout',{method:'POST',headers},false);}catch(_){}
+          sessionStorage.removeItem(sessionKey);form.reset();form.onsubmit=event=>event.preventDefault();
+          form.querySelectorAll('.fld,.onboarding-note,button').forEach(el=>el.hidden=true);
+          form.querySelector('h2').textContent='Password updated';status.textContent='Password updated. Sign in with your new password.';
+          back.textContent='Sign in';back.className='btn';back.focus();
+        }catch(e){
+          if(e.status===401||e.status===403){invalidLink();return;}
+          status.textContent=e.message;submit.disabled=false;
+        }
+      };
+    }catch(e){
+      if([400,401,403,422].includes(e.status)){invalidLink();return true;}
+      authState('login');window.pane(recovery?'fp':'confirm');
+      authError('The link could not be verified. Reopen the email when connected or request a fresh link.');
+    }
+    return true;
+  }
   let restoring=false;
   async function restore(){
     if(restoring)return;restoring=true;authState('restoring','Restoring your workspace…');
     try{
-      const fragment=new URLSearchParams(location.hash.slice(1));
-      if(fragment.get('type')==='recovery'&&fragment.get('access_token')){
-        sessionStorage.removeItem(sessionKey);session={access_token:fragment.get('access_token'),refresh_token:fragment.get('refresh_token')};history.replaceState(null,'',location.pathname+'#recovery');
-        session.user=await request('/auth/v1/user');const back=$('recoveryPanel')?.querySelector('a');if(back)back.href=session.user.app_metadata?.role==='developer'?'developer.html':session.user.app_metadata?.role==='admin'?'admin.html':'client.html';authState('recovery');const form=$('recoveryForm');if(!form)throw Error('Open the password recovery link on client.html.');
-        form.onsubmit=async event=>{event.preventDefault();const password=$('recoveryPassword').value,confirm=$('recoveryConfirm').value;if(password.length<12||password!==confirm){$('recoveryStatus').textContent='Use at least 12 characters and enter the same password twice.';return;}const submit=form.querySelector('button[type=submit]');submit.disabled=true;try{await request('/auth/v1/user',{method:'PUT',body:JSON.stringify({password})});$('recoveryStatus').textContent='Password updated. Return to Login to continue.';try{await request('/auth/v1/logout',{method:'POST'});}catch(_){}session=null;form.reset();}catch(e){$('recoveryStatus').textContent=e.message;}finally{submit.disabled=false;}};return;
-      }
+      if(isClient && await handleEmailLink())return;
       let saved=null;try{saved=JSON.parse(sessionStorage.getItem(sessionKey)||'null');}catch(_){sessionStorage.removeItem(sessionKey);}
       if(!saved?.refresh_token){authState('login');return;}
       session=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:saved.refresh_token})},false);await enter();

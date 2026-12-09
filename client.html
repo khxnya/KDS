@@ -450,13 +450,13 @@ body.portal-refresh{font-size:15px}body.portal-refresh .v-head h2{font-size:clam
       <button class="au-tab" onclick="pane('up',this)">Get started</button>
     </div>
 
-    <div class="pane on" id="p-in">
-      <div class="fld"><label>Email</label><input type="email" id="liEmail" placeholder="you@email.com" autocomplete="username"></div>
-      <div class="fld"><label>Password</label><input type="password" id="liPass" placeholder="Your password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"></div>
-      <button class="btn go" onclick="login()">Login<span class="ar">→</span></button>
-      <div class="au-links"><a onclick="pane('fp')">Forgot password?</a></div>
+    <form class="pane on" id="p-in" onsubmit="event.preventDefault();login()">
+      <div class="fld"><label for="liEmail">Email</label><input type="email" id="liEmail" placeholder="you@email.com" autocomplete="username"></div>
+      <div class="fld"><label for="liPass">Password</label><input type="password" id="liPass" placeholder="Your password" autocomplete="current-password"></div>
+      <button class="btn go" type="submit">Login<span class="ar">→</span></button>
+      <div class="au-links"><a href="#confirm" onclick="pane('confirm');return false">Resend confirmation</a><a href="#forgot" onclick="pane('fp');return false">Forgot password?</a></div>
       <div class="au-hint">Use Login for an existing account. Get started begins account setup.</div>
-    </div>
+    </form>
 
     <div class="pane" id="p-up">
       <div class="fld"><label for="suFirstName">First name</label><input id="suFirstName" placeholder="Your first name" autocomplete="given-name"></div>
@@ -465,18 +465,23 @@ body.portal-refresh{font-size:15px}body.portal-refresh .v-head h2{font-size:clam
       <div class="fld"><label>Phone (optional)</label><input type="tel" id="suPhone" placeholder="+27 ..."></div>
       <div class="fld"><label>Password</label><input type="password" id="suPass" placeholder="At least 12 characters" autocomplete="new-password" onkeydown="if(event.key==='Enter')signup()"></div>
       <button class="btn go" onclick="signup()">Create account<span class="ar">→</span></button>
-      <div class="au-links"><span></span><a onclick="pane('in',document.querySelectorAll('.au-tab')[0])">Back to Login</a></div>
+      <div class="au-links"><span></span><a href="#login" onclick="pane('in',document.querySelectorAll('.au-tab')[0]);return false">Back to Login</a></div>
     </div>
 
     <div class="pane" id="p-fp">
       <div class="fld"><label>Account email</label><input type="email" id="fpEmail" placeholder="you@email.com" onkeydown="if(event.key==='Enter')forgot()"></div>
-      <button class="btn go" onclick="forgot()">Reset password</button>
-      <div class="au-links"><span></span><a onclick="pane('in',document.querySelectorAll('.au-tab')[0])">← Back to Login</a></div>
+      <button class="btn go" onclick="forgot()">Send recovery email</button>
+      <div class="au-links"><span></span><a href="#login" onclick="pane('in',document.querySelectorAll('.au-tab')[0]);return false">← Back to Login</a></div>
     </div>
 
+    <form class="pane" id="p-confirm" onsubmit="event.preventDefault();resendConfirmation()">
+      <div class="fld"><label for="confirmationEmail">Account email</label><input type="email" id="confirmationEmail" autocomplete="email" required></div>
+      <button class="btn go" type="submit">Send confirmation email</button>
+      <div class="au-links"><a href="#login" onclick="pane('in',document.querySelector('.au-tab'));return false">Back to Login</a></div>
+    </form>
     <div class="pane" id="p-dev"><p>Choose the workspace assigned to your role. Developer and owner access require separate, verified accounts.</p><a class="btn" href="index.html#access">Choose a studio workspace</a></div>
 
-    <div class="au-err" id="auErr"></div>
+    <div class="au-err" id="auErr" aria-live="polite"></div>
 
     <p class="onboarding-note">Looking for a website or 3D animation? <a href="index.html#contact">Start with a project enquiry ↗</a></p><div class="au-foot">
       <a href="index.html#access" class="owner-access-link">Studio access</a>
@@ -621,14 +626,15 @@ function endSplash(){
 
 /* ══ auth ══ */
 function pane(p,btn){
-  ['in','up','fp','dev'].forEach(function(x){document.getElementById('p-'+x).classList.toggle('on',x===p)});
+  ['in','up','fp','confirm','dev'].forEach(function(x){document.getElementById('p-'+x).classList.toggle('on',x===p)});
   document.querySelectorAll('.au-tab').forEach(function(b){b.classList.remove('on')});
   if(btn)btn.classList.add('on');
   var tabs=document.getElementById('auTabs');
   tabs.style.display=(p==='in'||p==='up')?'flex':'none';
   var T={in:['Client login','Login to your existing workspace, or choose Get started to create an account.'],
          up:['Get started','Create your workspace account, or send a project enquiry before deciding what you need.'],
-         fp:['Reset your password','Enter your account email and we will reset it for you.'],
+         confirm:['Request a confirmation link','Enter the email you used to create your client account.'],
+         fp:['Reset your password','Enter your account email to request a recovery link.'],
          dev:['Owner access','Restricted to the studio owner.']};
   document.getElementById('auTitle').textContent=T[p][0];
   document.getElementById('auSub').textContent=T[p][1];
@@ -935,7 +941,7 @@ document.addEventListener('DOMContentLoaded',function(){
     const method=$('app')?'show':'clientView',originalView=window[method];if(originalView)window[method]=function(view){if(!validViews.includes(view))view='overview';originalView(view);if(location.hash!=='#'+view)history.replaceState(null,'','#'+view);};
     addEventListener('kds:ready',event=>{const route=validViews.includes(event.detail.route)?event.detail.route:'overview';window[method]?.(route);});
     document.querySelectorAll('.topbar .tbtn').forEach(b=>{if(b.getAttribute('onclick')==='logout()')b.textContent='Logout';});
-    if($('auth')){const input=$('liEmail');input.autocomplete='username';const title=$('auTitle');if(title)title.textContent='Client login';const sub=$('auSub');if(sub)sub.textContent='Login to an existing workspace, or choose Get started to create an account.';const basePane=window.pane;window.pane=function(view,button){basePane(view,button);const route={in:'login',up:'get-started',fp:'forgot'}[view];if(route)history.replaceState(null,'','#'+route);};if(location.hash==='#forgot')pane('fp');else if(location.hash==='#get-started')pane('up',document.querySelectorAll('.au-tab')[1]);}
+    if($('auth')){const input=$('liEmail');input.autocomplete='username';const title=$('auTitle');if(title)title.textContent='Client login';const sub=$('auSub');if(sub)sub.textContent='Login to an existing workspace, or choose Get started to create an account.';const basePane=window.pane;window.pane=function(view,button){basePane(view,button);const route={in:'login',up:'get-started',fp:'forgot',confirm:'confirm'}[view];if(route)history.replaceState(null,'','#'+route);};if(location.hash==='#confirm')pane('confirm');else if(location.hash==='#forgot')pane('fp');else if(location.hash==='#get-started')pane('up',document.querySelectorAll('.au-tab')[1]);}
   }
 });
 </script><script src="team.js"></script><script src="v6.js"></script><script src="v7.js"></script><script src="v8-public.js"></script><script src="v8-workspace.js"></script><script src="v8-session.js"></script><link rel="stylesheet" href="v7.css"><link rel="stylesheet" href="v8-public.css"><link rel="stylesheet" href="v8-workspace.css"></body>

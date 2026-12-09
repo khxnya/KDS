@@ -942,27 +942,60 @@ document.addEventListener('change',async event=>{
     if(document.getElementById('drawer').contains(input))openLead(input.dataset.lead);
   }catch(error){toast(error.message);renderLeads();if(document.getElementById('drawer').contains(input))openLead(input.dataset.lead);}
 });
+function activityItem(entry, leads, projects, people){
+  const item=document.createElement('li'), copy=document.createElement('div');
+  const title=document.createElement('strong'), meta=document.createElement('small');
+  const detail=entry.detail||{}, lead=leads.get(entry.target_id);
+  const isLead=entry.target_type==='lead'||entry.action.startsWith('lead.');
+  const record=lead?.name||detail.lead_name||('Lead '+entry.target_id);
+  const person=id=>people.get(id)||('Member '+id);
+  if(isLead&&entry.action==='lead.assigned'){
+    if(detail.assignee_id){
+      title.textContent=record+(detail.previous_assignee_id?' reassigned to ':' assigned to ')+person(detail.assignee_id);
+    }else if(Object.hasOwn(detail,'assignee_id')){
+      title.textContent='Assignment removed from '+record+(detail.previous_assignee_id?' · '+person(detail.previous_assignee_id):'');
+    }else{title.textContent='Assignment updated for '+record;}
+  }else{
+    const target=isLead?record:projects.get(entry.project_id)?.name||people.get(entry.target_id)||entry.target_id;
+    title.textContent=[entry.action.replaceAll('.',' '),target].filter(Boolean).join(' · ');
+  }
+  const actor=people.get(entry.actor_id)||entry.actor_role||(entry.actor_id?'Member '+entry.actor_id:'');
+  meta.textContent=[actor&&'By '+actor,entry.created_at&&ago(entry.created_at)].filter(Boolean).join(' · ');
+  copy.append(title,meta);item.append(copy);
+  if(isLead){
+    if(lead){
+      const link=document.createElement('button');link.className='chip';link.textContent='Open lead';
+      link.setAttribute('aria-label','Open lead: '+record);
+      link.onclick=async()=>{
+        link.disabled=true;
+        try{
+          await KDS.teamApi.refresh();
+          if(!load(K.leads,[]).some(row=>row.id===entry.target_id)){link.replaceWith('Lead unavailable');return;}
+          show('leads');openLead(entry.target_id);
+        }catch{toast('Could not refresh this lead. Please try again.');}
+        finally{link.disabled=false;}
+      };
+      item.append(link);
+    }else{const status=document.createElement('small');status.textContent='Lead unavailable';item.append(status);}
+  }
+  return item;
+}
 async function loadActivity(){
- const list=document.getElementById('recentActivity');
- try{
-   const events=await KDS.teamApi.request('/rest/v1/kds_audit_events?select=action,created_at,target_id&order=created_at.desc&limit=5');
-   list.replaceChildren();
-   for(const entry of events){
-     const item=document.createElement('li');
-     item.textContent=entry.action.replaceAll('.',' ')+' · '+ago(entry.created_at);
-     if(entry.action==='lead.assigned'&&load(K.leads,[]).some(l=>l.id===entry.target_id)){
-       const link=document.createElement('button');link.className='chip';link.textContent='Open lead';
-       link.onclick=()=>{show('leads');openLead(entry.target_id);};item.append(' ',link);
-     }
-     list.append(item);
-   }
-   if(!events.length)list.textContent='No activity yet.';
- }catch{list.textContent='Activity could not be loaded.';}
+  const list=document.getElementById('recentActivity');
+  try{
+    const events=await KDS.teamApi.request('/rest/v1/kds_audit_events?select=id,action,created_at,target_type,target_id,project_id,actor_id,actor_role,detail&order=created_at.desc,id.desc&limit=5');
+    const leads=new Map(load(K.leads,[]).map(row=>[row.id,row]));
+    const projects=new Map(load(K.projects,[]).map(row=>[row.id,row]));
+    const people=new Map(leadOwners.map(row=>[row.user_id,row.display_name]));
+    const owner=KDS.teamApi.identity();if(owner)people.set(owner.id,'Khanya Ngema');
+    list.replaceChildren(...events.map(entry=>activityItem(entry,leads,projects,people)));
+    if(!events.length)list.textContent='No activity yet.';
+  }catch{list.textContent='Activity could not be loaded.';}
 }
 window.addEventListener('kds:ready',async()=>{
-  loadActivity();
   try{leadOwners=await KDS.teamApi.request('/rest/v1/kds_team?select=user_id,display_name,active&order=display_name');renderLeads();}
   catch(error){toast(error.message);}
+  await loadActivity();
 });
 function renderLeads(){
   var leads=load(K.leads,[]);
@@ -1258,7 +1291,7 @@ function toast(m){
   }
   window.renderClientDirectory=renderDirectory;
   const baseRender=window.renderAll;window.renderAll=function(){baseRender();renderDirectory();$('cLeads').textContent=rows(K.leads).filter(l=>l.status==='new').length;};
-  const baseShow=window.show;window.show=function(view){baseShow(view);document.title=(view==='clients'?'Clients':view.charAt(0).toUpperCase()+view.slice(1))+' · Khanya Studio Console';document.querySelectorAll('#nav [data-v]').forEach(a=>a.setAttribute('aria-current',a.dataset.v===view?'page':'false'));const current=$('v-'+view);if(current){current.tabIndex=-1;current.focus({preventScroll:true});}const burger=document.querySelector('.burger2');if(burger)burger.setAttribute('aria-expanded','false');};
+  const baseShow=window.show;window.show=function(view){baseShow(view);document.title=(view==='clients'?'Clients':view.charAt(0).toUpperCase()+view.slice(1))+' · Khanya Studio Console';document.querySelectorAll('#nav [data-v]').forEach(a=>a.setAttribute('aria-current',a.dataset.v===view?'page':'false'));const current=$('v-'+view);if(current){const heading=current.querySelector('h1,h2,h3')||current;heading.tabIndex=-1;heading.focus({preventScroll:true});}const burger=document.querySelector('.burger2');if(burger)burger.setAttribute('aria-expanded','false');};
   const baseMobile=window.mobileNav;window.mobileNav=function(force){baseMobile(force);const open=document.querySelector('#app>aside').classList.contains('open');document.querySelector('.burger2').setAttribute('aria-expanded',String(open));};
   document.addEventListener('keydown',e=>{if(e.key==='Escape')mobileNav(false);});
   $('projectSearch').oninput=()=>renderProjects(rows(K.projects));$('projectStage').onchange=$('projectSort').onchange=()=>renderProjects(rows(K.projects));$('boardSearch').oninput=()=>renderBoard(rows(K.projects));$('boardStage').onchange=$('boardSort').onchange=()=>renderBoard(rows(K.projects));$('inboxSearch').oninput=()=>renderInbox(rows(K.msgs));$('inboxState').onchange=()=>renderInbox(rows(K.msgs));$('clientSearch').oninput=$('clientState').onchange=renderDirectory;
